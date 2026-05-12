@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Redressement SRM — Import Wat.erp</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#070c17;--sur:#0d1525;--sur2:#111d30;--sur3:#162038;
+  --bd:#1a2d44;--bd2:#213550;
+  --acc:#f59e0b;--acc-d:rgba(245,158,11,.12);--acc-g:rgba(245,158,11,.25);
+  --wat:#38bdf8;--wat-d:rgba(56,189,248,.12);--wat-b:rgba(56,189,248,.35);
+  --elc:#a78bfa;--elc-d:rgba(167,139,250,.12);--elc-b:rgba(167,139,250,.35);
+  --grn:#34d399;--grn-d:rgba(52,211,153,.12);--grn-b:rgba(52,211,153,.3);
+  --red:#f87171;--red-d:rgba(248,113,113,.12);--red-b:rgba(248,113,113,.3);
+  --amb:#f59e0b;--amb-d:rgba(245,158,11,.1);--amb-b:rgba(245,158,11,.3);
+  --org:#fb923c;--org-d:rgba(251,146,60,.12);--org-b:rgba(251,146,60,.3);
+  --txt:#dde6f0;--txt-m:#566d88;--txt-s:#8ba3be;
+  --mono:'Courier New','Lucida Console',monospace;
+  --r:8px;--rl:12px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.55;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(245,158,11,.025) 1px,transparent 1px),linear-gradient(90deg,rgba(245,158,11,.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0}
+.wrap{max-width:960px;margin:0 auto;padding:24px 18px 80px;position:relative;z-index:1}
+
+/* ── HEADER ── */
+header{display:flex;align-items:center;gap:16px;padding:20px 0 28px;border-bottom:1px solid var(--bd);margin-bottom:28px}
+.hdr-icon{width:46px;height:46px;border-radius:var(--r);background:var(--acc-d);border:1px solid var(--acc-g);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
+.hdr-text h1{font-size:18px;font-weight:700;letter-spacing:-.2px}
+.hdr-text p{font-size:12px;color:var(--txt-m);margin-top:2px}
+.hdr-badge{margin-left:auto;border:1px solid var(--bd2);border-radius:20px;padding:3px 11px;font-size:10px;color:var(--txt-m);font-family:var(--mono);background:var(--sur);white-space:nowrap}
+
+/* ── CARD ── */
+.card{background:var(--sur);border:1px solid var(--bd);border-radius:var(--rl);padding:22px;margin-bottom:14px}
+.card-title{font-size:10px;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--acc);margin-bottom:18px;display:flex;align-items:center;gap:10px}
+.card-title::after{content:'';flex:1;height:1px;background:var(--bd)}
+
+/* ── DROP ZONE ── */
+.drop-zone{border:2px dashed var(--bd2);border-radius:var(--rl);padding:36px 24px;text-align:center;cursor:pointer;transition:all .2s;background:var(--sur2)}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--acc);background:var(--acc-d)}
+.drop-zone.loaded{border-style:solid;border-color:var(--grn-b);background:var(--grn-d);cursor:default}
+.drop-icon{font-size:32px;margin-bottom:8px}
+.drop-text{font-size:14px;font-weight:600;color:var(--txt-s);margin-bottom:3px}
+.drop-sub{font-size:11px;color:var(--txt-m)}
+.drop-zone.loaded .drop-text{color:var(--grn)}
+
+/* ── ENERGY TOGGLE ── */
+.e-tog{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.e-btn{padding:13px 16px;border:1px solid var(--bd);border-radius:var(--r);background:var(--sur2);cursor:pointer;display:flex;align-items:center;gap:10px;color:var(--txt-s);transition:all .18s;text-align:left}
+.e-btn:hover{border-color:var(--bd2);color:var(--txt)}
+.e-btn.ae  {border-color:var(--wat-b);background:var(--wat-d);color:var(--wat)}
+.e-btn.aelc{border-color:var(--elc-b);background:var(--elc-d);color:var(--elc)}
+.e-nm{font-size:14px;font-weight:600}.e-un{font-size:10px;opacity:.65;font-family:var(--mono)}
+
+/* ── INDEX GRID ── */
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.idx-c{background:var(--sur2);border:1px solid var(--bd);border-radius:var(--r);padding:14px}
+.idx-lbl{font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--bd);display:flex;align-items:center;gap:6px}
+.idx-lbl.an{color:#60a5fa}.idx-lbl.nv{color:#34d399}.idx-lbl.ins{color:#f87171}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.db{background:#60a5fa}.dg{background:#34d399}.dr{background:#f87171}
+
+/* ── FIELDS ── */
+.fld{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+.fld:last-child{margin-bottom:0}
+label{font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--txt-m)}
+input[type=number]{background:var(--sur3);border:1px solid var(--bd);border-radius:var(--r);color:var(--txt);padding:9px 12px;font-size:13px;font-family:inherit;width:100%;outline:none;transition:border-color .15s,box-shadow .15s;-moz-appearance:textfield}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+.dw{position:relative}
+input.dtxt{background:var(--sur3);border:1px solid var(--bd);border-radius:var(--r);color:var(--txt);padding:9px 34px 9px 12px;font-size:13px;font-family:var(--mono);width:100%;outline:none;transition:border-color .15s,box-shadow .15s;letter-spacing:.3px}
+.dic{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.3;pointer-events:none}
+input:focus,input.dtxt:focus{border-color:var(--acc)!important;box-shadow:0 0 0 3px var(--acc-d)}
+input.e-f,input.dtxt.e-f{border-color:var(--red)!important}
+input.d-ok{border-color:rgba(52,211,153,.4)!important}
+
+/* ── DYNAMIC LAST-ROW CHIP ── */
+.last-chip{display:flex;align-items:center;gap:6px;background:var(--sur3);border:1px solid var(--bd);border-radius:6px;padding:7px 10px;margin-bottom:10px;min-height:42px}
+.last-chip-icon{font-size:16px;flex-shrink:0}
+.last-chip-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.last-chip-lbl{font-size:9px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:var(--txt-m)}
+.last-chip-val{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.last-chip-val.empty{color:var(--txt-m);font-weight:400}
+
+/* ── PREVIEW TABLE ── */
+.prev-info{font-size:12px;color:var(--txt-s);margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pbadge{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 8px;border-radius:12px;font-weight:600}
+.pbl{background:var(--grn-d);color:var(--grn);border:1px solid var(--grn-b)}
+.pbf{background:var(--amb-d);color:var(--amb);border:1px solid var(--amb-b)}
+.pbn{background:var(--org-d);color:var(--org);border:1px solid var(--org-b)}
+.pbd{background:var(--sur3);color:var(--txt-m);border:1px solid var(--bd)}
+.prev-wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:var(--r);max-height:360px;overflow-y:auto}
+
+/* ── TABLES ── */
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead tr{background:var(--sur2);border-bottom:1px solid var(--bd)}
+.prev-wrap thead tr{position:sticky;top:0;z-index:2}
+th{padding:9px 10px;text-align:left;font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--txt-m);white-space:nowrap}
+th.tc{text-align:center}
+tbody tr{border-bottom:1px solid var(--bd);transition:background .12s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--sur2)}
+/* Preview row states */
+tbody tr.win-row{background:rgba(245,158,11,.07)}
+tbody tr.win-row:hover{background:rgba(245,158,11,.13)}
+tbody tr.anchor-row{background:rgba(52,211,153,.07)}
+tbody tr.anchor-row:hover{background:rgba(52,211,153,.13)}
+tbody tr.sel-row{background:rgba(96,165,250,.1)!important;outline:1px solid rgba(96,165,250,.4);outline-offset:-1px}
+td{padding:8px 10px}
+td.tc{text-align:center}
+td.mono{font-family:var(--mono);font-size:12px}
+td.bold-v{font-family:var(--mono);font-weight:700;font-size:13px}
+
+/* INDEX VALUE cell — prominent */
+td.idx-val{font-family:var(--mono);font-size:13px;font-weight:700;text-align:center;color:var(--acc)}
+
+/* ── SELECT BUTTON (Amélioration 2) ── */
+.sel-btn{display:inline-flex;align-items:center;gap:3px;padding:3px 7px;background:var(--sur3);border:1px solid var(--bd2);border-radius:5px;color:var(--acc);font-size:10px;font-weight:700;cursor:pointer;transition:all .15s;white-space:nowrap}
+.sel-btn:hover{background:var(--acc-d);border-color:var(--acc-g)}
+.sel-btn.active{background:rgba(96,165,250,.15);border-color:rgba(96,165,250,.4);color:#60a5fa}
+
+/* ── TYPE BADGES ── */
+.tbadge{display:inline-flex;align-items:center;justify-content:center;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;white-space:nowrap}
+.tb-rl{background:var(--grn-d);color:var(--grn);border:1px solid var(--grn-b)}
+.tb-fd{background:var(--amb-d);color:var(--amb);border:1px solid var(--amb-b)}
+.tb-fn{background:var(--org-d);color:var(--org);border:1px solid var(--org-b)}
+.tb-dp{background:var(--sur3);color:var(--txt-m);border:1px solid var(--bd)}
+
+/* ── TRANCHE BADGES (variable width for prorata) ── */
+.trb{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:20px;border-radius:4px;font-family:var(--mono);font-size:10px;font-weight:700;padding:0 5px;white-space:nowrap}
+.t1{background:rgba(52,211,153,.14);color:#34d399;border:1px solid rgba(52,211,153,.3)}
+.t2{background:rgba(56,189,248,.14);color:#38bdf8;border:1px solid rgba(56,189,248,.3)}
+.t3{background:rgba(245,158,11,.14);color:#f59e0b;border:1px solid rgba(245,158,11,.3)}
+.t4{background:rgba(251,146,60,.14);color:#fb923c;border:1px solid rgba(251,146,60,.3)}
+.t5{background:rgba(248,113,113,.14);color:#f87171;border:1px solid rgba(248,113,113,.3)}
+.t6{background:rgba(244,114,182,.14);color:#f472b6;border:1px solid rgba(244,114,182,.3)}
+
+/* prorata stacked */
+.tr-split{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
+.tr-split-row{display:flex;align-items:center;gap:4px}
+.tr-total-row{border-top:1px solid var(--bd);margin-top:6px;padding-top:6px;font-family:var(--mono);font-size:10px;color:var(--txt-m)}
+
+/* ── STRATEGY CARDS ── */
+.strat-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.strat-btn{padding:16px;border:1px solid var(--bd);border-radius:var(--r);background:var(--sur2);cursor:pointer;text-align:left;transition:all .18s;display:flex;flex-direction:column;gap:8px}
+.strat-btn:hover{border-color:var(--bd2)}
+.strat-btn.sel{border-color:var(--acc-g);background:var(--acc-d)}
+.strat-num{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--acc)}
+.strat-name{font-size:13px;font-weight:700;color:var(--txt)}
+.strat-desc{font-size:11px;color:var(--txt-s);line-height:1.5}
+.strat-tag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;padding:2px 8px;border-radius:12px;margin-top:2px}
+.tag-c{background:var(--amb-d);color:var(--amb);border:1px solid var(--amb-b)}
+.tag-a{background:var(--grn-d);color:var(--grn);border:1px solid var(--grn-b)}
+
+/* ── MAIN BUTTONS ── */
+.btn-calc{width:100%;margin-top:6px;padding:15px;background:var(--acc);color:#000;font-weight:700;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;border:none;border-radius:var(--r);cursor:pointer;transition:all .18s}
+.btn-calc:hover{background:#fbbf24;transform:translateY(-1px);box-shadow:0 6px 24px var(--acc-g)}
+.btn-calc:active{transform:none}
+.btn-sm{padding:7px 14px;background:transparent;font-size:12px;font-weight:600;border-radius:var(--r);cursor:pointer;transition:all .15s}
+.btn-grn{color:var(--grn);border:1px solid var(--grn-b)}.btn-grn:hover{background:var(--grn-d)}
+.btn-acc{color:var(--acc);border:1px solid var(--acc-g)}.btn-acc:hover{background:var(--acc-d)}
+.btn-mut{color:var(--txt-m);border:1px solid var(--bd)}.btn-mut:hover{border-color:var(--red);color:var(--red)}
+.btn-grn.copied{color:var(--txt-m);border-color:var(--bd)}
+
+/* ── ERROR BOX ── */
+.err-box{display:none;background:var(--red-d);border:1px solid var(--red-b);border-radius:var(--r);padding:14px 16px;margin-bottom:14px}
+.err-box.show{display:block}
+.err-box p{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--red);margin-bottom:8px}
+.err-box ul{list-style:none}
+.err-box li{color:var(--red);font-size:13px;padding:2px 0}
+.err-box li::before{content:'⚠  ';opacity:.7}
+
+/* ── RESULTS ── */
+#results{display:none}
+#results.show{display:block}
+.rh{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:8px}
+.ra{display:flex;gap:8px;flex-wrap:wrap}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:20px}
+.stat{background:var(--sur2);border:1px solid var(--bd);border-radius:var(--r);padding:13px 15px}
+.sl{font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--txt-m);margin-bottom:5px}
+.sv{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--acc);line-height:1.2}
+.sv.cw{color:var(--wat)}.sv.ce{color:var(--elc)}
+.ss{font-size:11px;color:var(--txt-m);margin-top:3px}
+
+/* Stratégie info */
+.si{border-radius:var(--r);padding:14px 18px;margin-bottom:14px;font-size:12px}
+.si.lis{background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.25);color:var(--wat)}
+.si.ded{background:var(--grn-d);border:1px solid var(--grn-b);color:var(--grn)}
+.si.fal{background:var(--amb-d);border:1px solid var(--amb-b);color:var(--amb)}
+.si strong{font-weight:700}
+.si-g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
+.si-i .sil{font-size:9px;letter-spacing:.5px;text-transform:uppercase;opacity:.7;margin-bottom:2px}
+.si-i .siv{font-family:var(--mono);font-size:14px;font-weight:700}
+
+/* Correction card */
+.cc{background:var(--grn-d);border:1px solid var(--grn-b);border-radius:var(--r);padding:18px 22px;margin-bottom:14px}
+.ct{font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--grn);margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.ct::after{content:'';flex:1;height:1px;background:var(--grn-b)}
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.ci .cil{font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--txt-m);margin-bottom:5px}
+.ci .civ{font-family:var(--mono);font-size:26px;font-weight:700;color:var(--grn);line-height:1.2}
+.ci .cis{font-size:11px;color:var(--txt-m);margin-top:4px}
+
+/* Verif bar */
+.verif{background:var(--sur2);border:1px solid var(--bd);border-radius:var(--r);padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--txt-s)}
+.vs{font-weight:700;font-size:13px}.vok{color:var(--grn)}.ver{color:var(--red)}
+.vd{font-family:var(--mono);color:var(--txt-m);font-size:11px}
+
+/* ── PRORATA TOTALS FOOTER (résultats table) ── */
+tfoot tr{background:var(--sur2);border-top:2px solid var(--bd2)}
+tfoot td{padding:9px 10px;font-size:11px}
+
+/* ── COMMENT ── */
+.ca{width:100%;background:var(--sur3);border:1px solid var(--bd);border-radius:var(--r);color:var(--txt);font-family:var(--mono);font-size:12px;line-height:1.75;padding:16px;resize:vertical;min-height:380px;outline:none;transition:border-color .15s,box-shadow .15s}
+.ca:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-d)}
+.ch{margin-top:8px;font-size:11px;color:var(--txt-m)}
+#cmt-print{display:none;white-space:pre-wrap;font-family:var(--mono);font-size:12px;line-height:1.7;color:#111;padding:8px 0}
+
+/* Tw */
+.tw{overflow-x:auto;border:1px solid var(--bd);border-radius:var(--r);margin-bottom:14px}
+
+.delta-p{color:#34d399;font-family:var(--mono);font-size:11px}
+.delta-n{color:#f87171;font-family:var(--mono);font-size:11px}
+.delta-z{color:var(--txt-m);font-family:var(--mono);font-size:11px}
+
+/* Responsive */
+@media(max-width:640px){
+  .g3,.stats,.strat-grid{grid-template-columns:1fr}
+  .e-tog,.cg{grid-template-columns:1fr}
+}
+
+/* Print */
+@media print{
+  body{background:#fff;color:#000}
+  body::before{display:none}
+  .card{border:1px solid #ccc;background:#fff;page-break-inside:avoid}
+  .btn-calc,.btn-sm,.ra,#inputSection,.ch,.ca,#importCard,#previewCard{display:none!important}
+  #cmt-print{display:block!important}
+  #results{display:block!important}
+  .sv,.civ{color:#000!important}
+  .cc{border:1px solid #333;background:#f5f5f5}
+  .ct::after,.card-title::after{background:#ccc}
+}
+
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.su{animation:slideUp .28s ease both}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="hdr-icon">🔧</div>
+  <div class="hdr-text">
+    <h1>Redressement de Facturation — Import Wat.erp</h1>
+    <p>Correction automatique via historique compteur — Eau &amp; Électricité — SRM Maroc</p>
+  </div>
+  <div class="hdr-badge">v4.0.0</div>
+</header>
+
+<div id="inputSection">
+
+<!-- ── 01 IMPORT ── -->
+<div class="card" id="importCard">
+  <div class="card-title">01 — Importer l'historique Wat.erp</div>
+  <div class="drop-zone" id="dropZone"
+       ondrop="handleDrop(event)" ondragover="e=>{e.preventDefault();document.getElementById('dropZone').classList.add('drag-over')}"
+       ondragleave="document.getElementById('dropZone').classList.remove('drag-over')"
+       onclick="if(!rawData.length)document.getElementById('fileIn').click()">
+    <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileSelect(event)">
+    <div class="drop-icon" id="dropIcon">📂</div>
+    <div class="drop-text" id="dropText">Glisser le fichier ici ou cliquer pour sélectionner</div>
+    <div class="drop-sub" id="dropSub">Formats acceptés : .xlsx ou .csv — Export Wat.erp</div>
+  </div>
+</div>
+
+<!-- ── 02 APERÇU HISTORIQUE ── -->
+<div class="card" id="previewCard" style="display:none">
+  <div class="card-title">02 — Historique importé
+    <button class="btn-sm btn-mut" style="margin-left:auto;font-size:10px" onclick="resetImport()">✕ Changer de fichier</button>
+  </div>
+  <div class="prev-info" id="prevInfo"></div>
+  <div class="prev-wrap">
+    <table id="prevTable">
+      <thead>
+        <tr>
+          <!-- Amélioration 2 : colonne sélection -->
+          <th style="width:70px">Sél. Anc.</th>
+          <th>An.</th><th>Pér.</th><th>Date</th><th>Type</th>
+          <th class="tc">Jours</th>
+          <!-- Amélioration 3 : index visible et proéminent -->
+          <th class="tc" style="color:var(--acc)">Index ⚡</th>
+          <th class="tc">Consommé</th><th class="tc">Facturé</th>
+        </tr>
+      </thead>
+      <tbody id="prevBody"></tbody>
+    </table>
+  </div>
+  <div style="margin-top:10px;font-size:11px;color:var(--txt-m)">
+    💡 Cliquer <strong style="color:var(--acc)">◀ Sél. Anc.</strong> sur la dernière ligne correctement facturée pour auto-renseigner l'Ancien Index.
+    Les lignes <span style="color:var(--acc)">surlignées en amber</span> = fenêtre de redressement.
+  </div>
+</div>
+
+<!-- ── 03 PARAMÈTRES ── -->
+<div class="card">
+  <div class="card-title">03 — Paramètres de correction</div>
+  <div class="e-tog">
+    <button class="e-btn ae" id="btn-eau" onclick="setEnergy('eau')">
+      <span style="font-size:20px">💧</span>
+      <div><div class="e-nm">Eau Potable</div><div class="e-un">Unité : m³</div></div>
+    </button>
+    <button class="e-btn" id="btn-elc" onclick="setEnergy('elec')">
+      <span style="font-size:20px">⚡</span>
+      <div><div class="e-nm">Électricité</div><div class="e-un">Unité : kWh</div></div>
+    </button>
+  </div>
+  <div class="g3">
+
+    <!-- Ancien index (sélectionnable depuis historique) -->
+    <div class="idx-c">
+      <div class="idx-lbl an"><span class="dot db"></span>Dernier Index Correct Facturé</div>
+      <div class="fld"><label>Valeur (<span class="ulbl">m³</span>)</label>
+        <input type="number" id="avIn" min="0" step="1" placeholder="Ex : 1250"></div>
+      <div class="fld"><label>Date de relève</label>
+        <div class="dw"><input class="dtxt" id="adIn" placeholder="jj/mm/aaaa" maxlength="10" autocomplete="off"><span class="dic">📅</span></div>
+      </div>
+      <div style="font-size:10px;color:var(--txt-m);margin-top:6px">
+        ← Ou cliquer <strong style="color:var(--acc)">Sél. Anc.</strong> dans le tableau ci-dessus
+      </div>
+    </div>
+
+    <!-- Nouvel index -->
+    <div class="idx-c">
+      <div class="idx-lbl nv"><span class="dot dg"></span>Nouvel Index Réel (Vérifié)</div>
+      <div class="fld"><label>Valeur (<span class="ulbl">m³</span>)</label>
+        <input type="number" id="nvIn" min="0" step="1" placeholder="Ex : 1305"></div>
+      <div class="fld"><label>Date de relevé réel</label>
+        <div class="dw"><input class="dtxt" id="ndIn" placeholder="jj/mm/aaaa" maxlength="10" autocomplete="off"><span class="dic">📅</span></div>
+      </div>
+    </div>
+
+    <!-- Amélioration 1 : Date seulement, label dynamique depuis dernière ligne -->
+    <div class="idx-c">
+      <div class="idx-lbl ins"><span class="dot dr"></span>Date d'Insertion de la Correction</div>
+      <!-- Chip dynamique : dernière ligne du fichier -->
+      <div class="last-chip" id="lastChip">
+        <span class="last-chip-icon">📋</span>
+        <div class="last-chip-txt">
+          <span class="last-chip-lbl">Dernière ligne Wat.erp</span>
+          <span class="last-chip-val empty" id="lastChipVal">— Aucun fichier importé —</span>
+        </div>
+      </div>
+      <div class="fld">
+        <label>Date (l'index de correction sera inséré le lendemain)</label>
+        <div class="dw"><input class="dtxt" id="edIn" placeholder="jj/mm/aaaa" maxlength="10" autocomplete="off"><span class="dic">📅</span></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── 04 STRATÉGIE ── -->
+<div class="card">
+  <div class="card-title">04 — Stratégie de traitement des forfaits</div>
+  <div class="strat-grid">
+    <button class="strat-btn sel" id="strat-1" onclick="setStrat('lissage')">
+      <div class="strat-num">01</div>
+      <div class="strat-name">Lissage Global</div>
+      <div class="strat-desc">Annuler toutes les factures (relèves <em>et</em> forfaits) et redistribuer la totalité du volume réel proportionnellement aux jours.</div>
+      <div><span class="strat-tag tag-a">✓ Toujours applicable</span></div>
+    </button>
+    <button class="strat-btn" id="strat-2" onclick="setStrat('deduction')">
+      <div class="strat-num">02</div>
+      <div class="strat-name">Déduction des Forfaits</div>
+      <div class="strat-desc">Conserver les <strong>forfaits déductibles</strong> et redistribuer uniquement le solde (Vol. réel − Vol. forfaits) sur les relèves réelles et forfaits non-déductibles.</div>
+      <div><span class="strat-tag tag-c">⚠ Si Vol. forfaits &lt; Vol. réel</span></div>
+    </button>
+  </div>
+  <div id="stratNote" style="display:none;margin-top:12px;padding:10px 14px;border-radius:var(--r);font-size:12px;background:var(--amb-d);border:1px solid var(--amb-b);color:var(--amb)">
+    ⚠ Déduction non applicable (volume forfaits ≥ volume réel). <strong>Lissage global appliqué automatiquement.</strong>
+  </div>
+</div>
+
+<!-- Erreurs + Bouton -->
+<div class="err-box" id="errBox"><p>⛔ Erreurs détectées</p><ul id="errList"></ul></div>
+<button class="btn-calc" onclick="calculate()">⟳ &nbsp;Analyser et Générer le Redressement</button>
+
+</div><!-- /inputSection -->
+
+<!-- ════════════ RÉSULTATS ════════════ -->
+<div id="results">
+<div style="height:28px"></div>
+
+<!-- 05 Tableau de redressement -->
+<div class="card su">
+  <div class="rh">
+    <div class="card-title" style="margin-bottom:0">05 — Résultats du Redressement</div>
+    <div class="ra">
+      <button class="btn-sm btn-acc" onclick="window.print()">⎙ Imprimer</button>
+      <button class="btn-sm btn-mut" onclick="resetAll()">✕ Réinitialiser</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="sl">Volume Total Réel</div><div class="sv" id="sVol">—</div><div class="ss" id="sVolSub"></div></div>
+    <div class="stat"><div class="sl">Moy. Journalière</div><div class="sv" id="sMoy">—</div><div class="ss" id="sMoySub"></div></div>
+    <div class="stat"><div class="sl">Tranche Mensuelle</div><div class="sv" id="sTr">—</div><div class="ss" id="sTrSub"></div></div>
+    <div class="stat"><div class="sl">Factures Redressées</div><div class="sv" id="sNb">—</div><div class="ss" id="sNbSub"></div></div>
+  </div>
+
+  <div class="si" id="stratInfo"></div>
+
+  <div class="tw">
+    <table>
+      <thead>
+        <tr>
+          <th class="tc">#</th>
+          <th>Période</th>
+          <th class="tc">Type</th>
+          <th class="tc">Jours</th>
+          <th class="tc">Vol. Initial</th>
+          <!-- Amélioration 4 : volumes en entiers -->
+          <th class="tc">Vol. Redressé (entier)</th>
+          <th class="tc">Δ</th>
+          <!-- Amélioration 5 : ventilation par tranche -->
+          <th>Ventilation par Tranche</th>
+        </tr>
+      </thead>
+      <tbody id="resBody"></tbody>
+      <tfoot id="resFoot"></tfoot>
+    </table>
+  </div>
+
+  <!-- Index de correction (entier) -->
+  <div class="cc">
+    <div class="ct">Index de Correction</div>
+    <div class="cg">
+      <div class="ci">
+        <div class="cil">Valeur de l'Index de Correction (entier)</div>
+        <div class="civ" id="cVal">—</div>
+        <div class="cis" id="cUnit">—</div>
+      </div>
+      <div class="ci">
+        <div class="cil">Date d'Insertion dans Wat.erp</div>
+        <div class="civ" id="cDate">—</div>
+        <div class="cis" id="cDays">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="verif">
+    <span>Vérification : Σ volumes redistribués = Volume total</span>
+    <span class="vs" id="vS">—</span>
+    <span class="vd" id="vD">—</span>
+  </div>
+</div>
+
+<!-- 06 Commentaire -->
+<div class="card su">
+  <div class="rh" style="margin-bottom:14px">
+    <div class="card-title" style="margin-bottom:0">06 — Commentaire de Justification</div>
+    <div class="ra">
+      <button class="btn-sm btn-grn" id="btnCopy" onclick="copyComment()">📋 Copier</button>
+      <button class="btn-sm btn-mut" onclick="generateComment()">🔄 Régénérer</button>
+    </div>
+  </div>
+  <textarea class="ca" id="cArea" spellcheck="true"></textarea>
+  <div id="cmt-print"></div>
+  <div class="ch">💡 Ce texte est entièrement éditable avant copie ou impression.</div>
+</div>
+
+</div><!-- /results -->
+</div><!-- /wrap -->
+
+<script>
+/* ════════════════════════════════════════════
+   STATE
+════════════════════════════════════════════ */
+let energyType  = 'eau';
+let stratMode   = 'lissage';
+let rawData     = [];
+let cols        = {};
+let calcResult  = null;
+let selectedPreviewIdx = -1; // index in rawData of selected "Ancien Index" row
+
+/* ════════════════════════════════════════════
+   TRANCHE REFERENCES
+════════════════════════════════════════════ */
+// Cumulative monthly upper limits (last = Infinity)
+const TR_LIMITS = {
+  eau:  [6, 12, 20, 35],
+  elec: [100, 150, 210, 310, 510]
+};
+const TR_LABELS = {
+  eau:  ['T1','T2','T3','T4','T5'],
+  elec: ['T1','T2','T3','T4','T5','T6']
+};
+const TR_RNG = {
+  eau:  {T1:'0–6 m³/mois',T2:'7–12 m³/mois',T3:'13–20 m³/mois',T4:'21–35 m³/mois',T5:'>35 m³/mois'},
+  elec: {T1:'0–100 kWh/mois',T2:'101–150 kWh/mois',T3:'151–210 kWh/mois',T4:'211–310 kWh/mois',T5:'311–510 kWh/mois',T6:'>510 kWh/mois'}
+};
+
+function getTranche(conso){
+  const limits=TR_LIMITS[energyType],labels=TR_LABELS[energyType];
+  for(let i=0;i<limits.length;i++)if(conso<=limits[i])return labels[i];
+  return labels[labels.length-1];
+}
+
+/* ════════════════════════════════════════════
+   AMÉLIORATION 5 — PRORATA PAR TRANCHE
+   Retourne [{label, vol}, ...] pour un volume
+   entier sur une période de `jours` jours.
+════════════════════════════════════════════ */
+function splitTrancheProrata(volume, jours){
+  if(!volume || volume<=0) return[];
+  const limits=TR_LIMITS[energyType],labels=TR_LABELS[energyType];
+  const result=[];
+  let remaining=volume, prevLim=0;
+
+  for(let i=0;i<=limits.length;i++){
+    if(remaining<=0)break;
+    const upperLim = i<limits.length ? limits[i] : Infinity;
+    // Proportional capacity of this tranche slice for the actual period
+    const sliceMonthly = upperLim===Infinity ? Infinity : (upperLim - prevLim);
+    const capacity = upperLim===Infinity ? remaining : Math.round(sliceMonthly * jours / 30);
+    const vol = Math.min(remaining, capacity);
+    if(vol>0){
+      result.push({label:labels[i], vol});
+      remaining-=vol;
+    }
+    prevLim=upperLim;
+  }
+  // Safety: any remainder due to rounding goes to last entry
+  if(remaining>0&&result.length>0) result[result.length-1].vol+=remaining;
+  return result;
+}
+
+/* Render prorata cell HTML */
+function renderProrataCell(volume, jours){
+  const parts=splitTrancheProrata(volume, jours);
+  if(!parts.length) return '<span style="color:var(--txt-m)">—</span>';
+  if(parts.length===1){
+    return`<span class="trb ${parts[0].label.toLowerCase()}">${parts[0].label} : ${parts[0].vol}</span>`;
+  }
+  const rows=parts.map(p=>
+    `<div class="tr-split-row">
+       <span class="trb ${p.label.toLowerCase()}">${p.label}</span>
+       <span style="font-family:var(--mono);font-size:11px;color:var(--txt-s)">${p.vol}</span>
+     </div>`
+  ).join('');
+  return`<div class="tr-split">${rows}</div>`;
+}
+
+/* ════════════════════════════════════════════
+   DATE HELPERS
+════════════════════════════════════════════ */
+function normDate(s){
+  s=(s||'').trim();
+  const m1=s.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
+  if(m1)return`${m1[1].padStart(2,'0')}/${m1[2].padStart(2,'0')}/${m1[3]}`;
+  const m2=s.match(/^(\d{4})[\/\-\.](\d{1,2})[\/\-\.](\d{1,2})$/);
+  if(m2)return`${m2[3].padStart(2,'0')}/${m2[2].padStart(2,'0')}/${m2[1]}`;
+  return null;
+}
+function parseDateStr(s){
+  if(!s)return null;
+  const m=s.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if(!m)return null;
+  const d=+m[1],mo=+m[2],y=+m[3];
+  if(mo<1||mo>12||d<1||d>31)return null;
+  const dt=new Date(y,mo-1,d);
+  if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d)return null;
+  return dt;
+}
+function fmt(d){if(!d)return'?';return d.toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'})}
+function toYMD(d){if(!d)return'';return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`}
+function daysB(d1,d2){return Math.round((d2-d1)/86400000)}
+function addDays(d,n){const r=new Date(d);r.setDate(r.getDate()+n);return r}
+function todayFmt(){return fmt(new Date())}
+
+function parseISO(s){
+  if(!s)return null;
+  if(s instanceof Date)return new Date(s.getFullYear(),s.getMonth(),s.getDate());
+  const m=String(s).match(/(\d{4})-(\d{2})-(\d{2})/);
+  if(!m)return null;
+  return new Date(+m[1],+m[2]-1,+m[3]);
+}
+
+/* Date input behaviour */
+function initDate(el){
+  el.addEventListener('input',e=>{
+    const el=e.target,prev=el._p||'',raw=el.value;
+    if(raw.length<prev.length){el._p=raw;clrDate(el);return}
+    let dg=raw.replace(/\D/g,'').slice(0,8);
+    let f=dg;
+    if(dg.length>2)f=dg.slice(0,2)+'/'+dg.slice(2);
+    if(dg.length>4)f=dg.slice(0,2)+'/'+dg.slice(2,4)+'/'+dg.slice(4);
+    el.value=f;el._p=f;clrDate(el);
+  });
+  el.addEventListener('paste',e=>{
+    e.preventDefault();
+    const v=e.clipboardData.getData('text'),n=normDate(v);
+    if(n){e.target.value=n;e.target._p=n;validateDateEl(e.target);}
+    else{
+      const dg=v.replace(/\D/g,'').slice(0,8);
+      let f=dg;
+      if(dg.length>2)f=dg.slice(0,2)+'/'+dg.slice(2);
+      if(dg.length>4)f=dg.slice(0,2)+'/'+dg.slice(2,4)+'/'+dg.slice(4);
+      e.target.value=f;e.target._p=f;clrDate(e.target);
+    }
+  });
+  el.addEventListener('blur',e=>validateDateEl(e.target));
+  el.addEventListener('keydown',e=>{
+    const ok=['Backspace','Delete','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','/'];
+    if(!/^\d$/.test(e.key)&&!ok.includes(e.key)&&!e.ctrlKey&&!e.metaKey)e.preventDefault();
+  });
+}
+function validateDateEl(el){el.classList.remove('e-f','d-ok');if(!el.value)return;el.classList.add(parseDateStr(el.value)?'d-ok':'e-f')}
+function clrDate(el){el.classList.remove('e-f','d-ok')}
+function setDateInput(el,dateFmt){el.value=dateFmt;el._p=dateFmt;validateDateEl(el)}
+
+/* ════════════════════════════════════════════
+   ENERGY / STRATEGY TOGGLE
+════════════════════════════════════════════ */
+function setEnergy(t){
+  energyType=t;
+  document.getElementById('btn-eau').className='e-btn'+(t==='eau'?' ae':'');
+  document.getElementById('btn-elc').className='e-btn'+(t==='elec'?' aelc':'');
+  const u=t==='eau'?'m³':'kWh';
+  document.querySelectorAll('.ulbl').forEach(el=>el.textContent=u);
+}
+function setStrat(s){
+  stratMode=s;
+  document.getElementById('strat-1').className='strat-btn'+(s==='lissage'?' sel':'');
+  document.getElementById('strat-2').className='strat-btn'+(s==='deduction'?' sel':'');
+  document.getElementById('stratNote').style.display='none';
+}
+
+/* ════════════════════════════════════════════
+   FILE IMPORT
+════════════════════════════════════════════ */
+function handleDrop(e){
+  e.preventDefault();
+  document.getElementById('dropZone').classList.remove('drag-over');
+  const f=e.dataTransfer.files[0];if(f)processFile(f);
+}
+function handleFileSelect(e){const f=e.target.files[0];if(f)processFile(f)}
+
+function processFile(file){
+  const n=file.name.toLowerCase();
+  if(n.endsWith('.xlsx')||n.endsWith('.xls')){
+    if(typeof XLSX==='undefined'){alert('SheetJS non chargé — vérifiez votre connexion.');return}
+    const r=new FileReader();
+    r.onload=e=>{
+      const wb=XLSX.read(e.target.result,{type:'array',cellDates:true});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      // raw:true keeps numbers as numbers, cellDates:true gives Date objects
+      const data=XLSX.utils.sheet_to_json(ws,{raw:true,defval:null});
+      loadData(data,file.name);
+    };
+    r.readAsArrayBuffer(file);
+  } else if(n.endsWith('.csv')){
+    const r=new FileReader();
+    r.onload=e=>{loadData(parseCSV(e.target.result),file.name)};
+    r.readAsText(file,'UTF-8');
+  } else {
+    alert('Format non supporté. Veuillez importer un fichier .xlsx ou .csv');
+  }
+}
+
+function parseCSV(text){
+  const sep=text.indexOf(';')!==-1?';':',';
+  const lines=text.split('\n').filter(l=>l.trim());
+  if(!lines.length)return[];
+  const headers=lines[0].split(sep).map(h=>h.replace(/["\r]/g,'').trim());
+  return lines.slice(1).map(line=>{
+    const cells=line.split(sep);
+    const obj={};
+    headers.forEach((h,i)=>{
+      const v=(cells[i]||'').replace(/["\r]/g,'').trim();
+      obj[h]=v===''?null:(isNaN(v)?v:parseFloat(v));
+    });
+    return obj;
+  }).filter(r=>Object.values(r).some(v=>v!==null&&v!==''));
+}
+
+function detectColumns(headers){
+  const find=(...kws)=>{
+    for(const h of headers){
+      const hl=h.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+      if(kws.some(kw=>hl.includes(kw)))return h;
+    }
+    return null;
+  };
+  return{
+    annee:   find('ann','year'),
+    periode: find('eriod','peri'),
+    date:    find('date'),
+    type:    find('type'),
+    jours:   find('jours','days','nbre'),
+    index:   find('index'),
+    conso:   find('consomm','consom'),
+    facture: find('factur'),
+    apparel: find('appare','compteur')
+  };
+}
+
+function loadData(data,filename){
+  if(!data||!data.length){alert('Fichier vide ou format non reconnu.');return}
+  const headers=Object.keys(data[0]);
+  cols=detectColumns(headers);
+
+  rawData=data.map(row=>{
+    const dateRaw=cols.date?row[cols.date]:null;
+    const dateObj=parseISO(dateRaw);
+    // Index : peut être nombre ou string "NaN" ou null
+    const idxRaw=cols.index?row[cols.index]:null;
+    const idxNum=(idxRaw!==null&&idxRaw!==undefined&&idxRaw!==''&&String(idxRaw)!=='NaN'&&!isNaN(parseFloat(idxRaw)))
+      ? parseFloat(idxRaw) : null;
+    const factRaw=cols.facture?row[cols.facture]:null;
+    const factNum=(factRaw!==null&&factRaw!==undefined&&factRaw!=='')?parseFloat(factRaw)||0:0;
+    const consRaw=cols.conso?row[cols.conso]:null;
+    const consNum=(consRaw!==null&&consRaw!==undefined&&consRaw!=='')?parseFloat(consRaw)||0:0;
+    const joursRaw=cols.jours?row[cols.jours]:null;
+    const joursNum=(joursRaw!==null&&joursRaw!==undefined&&joursRaw!=='')?parseInt(joursRaw)||0:0;
+    return{
+      annee:   cols.annee  ?row[cols.annee]  :'',
+      periode: cols.periode?row[cols.periode]:'',
+      date:    dateObj,
+      dateFmt: dateObj?fmt(dateObj):'—',
+      dateYMD: dateObj?toYMD(dateObj):'',
+      typeRaw: cols.type   ?String(row[cols.type]||''):'',
+      jours:   joursNum,
+      index:   idxNum,   // Amélioration 3 : index propre
+      conso:   consNum,
+      facture: factNum,
+    };
+  }).filter(r=>r.date).sort((a,b)=>a.date-b.date); // ASC
+
+  if(!rawData.length){alert('Aucune donnée exploitable dans le fichier.');return}
+
+  // Amélioration 1 : auto-fill "Date d'insertion" avec la DERNIÈRE ligne
+  const lastRow=rawData[rawData.length-1];
+  const lastChipVal=document.getElementById('lastChipVal');
+  lastChipVal.classList.remove('empty');
+  lastChipVal.textContent=`${lastRow.dateFmt} — Pér. ${lastRow.periode}/${lastRow.annee} — ${typeInfo(lastRow.typeRaw).label}`;
+  setDateInput(document.getElementById('edIn'), lastRow.dateFmt);
+
+  // Drop zone visual
+  const dz=document.getElementById('dropZone');
+  dz.classList.add('loaded');
+  document.getElementById('dropIcon').textContent='✅';
+  document.getElementById('dropText').textContent=`${filename} — ${rawData.length} lignes chargées`;
+  document.getElementById('dropSub').textContent=`Colonnes: ${Object.entries(cols).filter(([,v])=>v).map(([k])=>k).join(', ')}`;
+
+  renderPreview();
+}
+
+/* ════════════════════════════════════════════
+   TYPE HELPERS
+════════════════════════════════════════════ */
+function typeInfo(typeRaw){
+  const t=(typeRaw||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+  if(t.includes('depart')||t.includes('09'))  return{label:'Départ',  cls:'tb-dp',isForfait:false,isDepart:true, isDeductible:false};
+  if(t.includes('non')&&t.includes('deductible'))return{label:'Forf. N-D',cls:'tb-fn',isForfait:true, isDepart:false,isDeductible:false};
+  if(t.includes('deductible'))                 return{label:'Forf. D.', cls:'tb-fd',isForfait:true, isDepart:false,isDeductible:true};
+  if(t.includes('forfait')||t.includes('estim'))return{label:'Forfait', cls:'tb-fn',isForfait:true, isDepart:false,isDeductible:false};
+  return{label:'Relève',cls:'tb-rl',isForfait:false,isDepart:false,isDeductible:false};
+}
+
+/* ════════════════════════════════════════════
+   AMÉLIORATION 2+3 — RENDER PREVIEW
+════════════════════════════════════════════ */
+function renderPreview(){
+  const tbody=document.getElementById('prevBody');
+  tbody.innerHTML='';
+  let nRl=0,nFd=0,nFn=0;
+
+  // Comptage (ordre naturel)
+  rawData.forEach(row=>{
+    const ti=typeInfo(row.typeRaw);
+    if(!ti.isDepart){
+      if(ti.isDeductible)nFd++;
+      else if(ti.isForfait)nFn++;
+      else nRl++;
+    }
+  });
+
+  // Affichage en ordre DESC : plus récent en haut
+  // dataIdx reste l'index réel dans rawData pour que Sél. et surlignage fonctionnent
+  for(let dataIdx=rawData.length-1; dataIdx>=0; dataIdx--){
+    const row=rawData[dataIdx];
+    const ti=typeInfo(row.typeRaw);
+
+    const canSelect=row.index!==null&&!ti.isDepart;
+    const selBtn=canSelect
+      ?`<button class="sel-btn" id="sbtn-${dataIdx}" onclick="selectRowAsAncien(${dataIdx})" title="Sélectionner comme Ancien Index Correct (Index=${row.index})">◀ Sél.</button>`
+      :'<span style="color:var(--txt-m);font-size:10px">—</span>';
+
+    const idxDisplay=row.index!==null
+      ?`<td class="idx-val">${row.index}</td>`
+      :`<td class="tc" style="color:var(--txt-m);font-size:11px">—</td>`;
+
+    const tr=document.createElement('tr');
+    tr.dataset.dataIdx=dataIdx;
+    tr.innerHTML=`
+      <td class="tc">${selBtn}</td>
+      <td class="mono" style="color:var(--txt-m)">${row.annee}</td>
+      <td class="tc mono" style="color:var(--txt-m)">${row.periode}</td>
+      <td class="mono" style="font-size:11px">${row.dateFmt}</td>
+      <td><span class="tbadge ${ti.cls}">${ti.label}</span></td>
+      <td class="tc mono">${row.jours||'—'}</td>
+      ${idxDisplay}
+      <td class="tc mono">${row.conso}</td>
+      <td class="tc mono">${row.facture}</td>
+    `;
+    tbody.appendChild(tr);
+  }
+
+  document.getElementById('prevInfo').innerHTML=`
+    <span class="pbadge pbl">● ${nRl} Relève(s)</span>
+    <span class="pbadge pbf">● ${nFd} Forfait Déd.</span>
+    <span class="pbadge pbn">● ${nFn} Forfait Non-Déd.</span>
+    <span class="pbadge pbd">${rawData.length} lignes — du ${rawData[rawData.length-1].dateFmt} au ${rawData[0].dateFmt}</span>
+  `;
+  document.getElementById('previewCard').style.display='block';
+}
+
+/* ════════════════════════════════════════════
+   AMÉLIORATION 2 — SELECT ROW AS ANCIEN INDEX
+════════════════════════════════════════════ */
+function selectRowAsAncien(dataIdx){
+  const row=rawData[dataIdx];
+  if(!row)return;
+
+  // Fill fields
+  if(row.index!==null){
+    document.getElementById('avIn').value=Math.round(row.index);
+  }
+  setDateInput(document.getElementById('adIn'), row.dateFmt);
+
+  // Update button states
+  if(selectedPreviewIdx>=0){
+    const old=document.getElementById(`sbtn-${selectedPreviewIdx}`);
+    if(old)old.classList.remove('active');
+  }
+  selectedPreviewIdx=dataIdx;
+  const btn=document.getElementById(`sbtn-${dataIdx}`);
+  if(btn)btn.classList.add('active');
+
+  // Highlight row
+  document.querySelectorAll('#prevBody tr').forEach(tr=>{
+    tr.classList.remove('sel-row');
+    if(parseInt(tr.dataset.dataIdx)===dataIdx)tr.classList.add('sel-row');
+  });
+
+  // Scroll to params
+  document.getElementById('avIn').focus();
+}
+
+/* ════════════════════════════════════════════
+   ERRORS
+════════════════════════════════════════════ */
+function showErrors(errs){
+  const box=document.getElementById('errBox'),ul=document.getElementById('errList');
+  if(!errs.length){box.classList.remove('show');return}
+  ul.innerHTML=errs.map(e=>`<li>${e}</li>`).join('');
+  box.classList.add('show');
+  box.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+/* ════════════════════════════════════════════
+   AMÉLIORATION 4 — REDISTRIBUTION EN ENTIERS
+════════════════════════════════════════════ */
+function redistAllInt(factures, volTotal, mj){
+  const out=[];let sum=0;
+  factures.forEach((f,i)=>{
+    let v;
+    if(i<factures.length-1){v=Math.round(mj*f.jours);sum+=v;}
+    else{v=volTotal-sum;} // dernier absorbe le reliquat (entier)
+    out.push({...f,volRedresse:v});
+  });
+  return out;
+}
+
+function redistDedInt(factures, volTotal, volDed, mjRest, volRest){
+  const out=[];
+  const nonDed=factures.filter(f=>!f.ti.isDeductible);
+  let sumND=0,ndCount=0;
+  factures.forEach(f=>{
+    if(f.ti.isDeductible){
+      out.push({...f,volRedresse:Math.round(f.volFact)});
+    } else {
+      ndCount++;
+      let v;
+      if(ndCount===nonDed.length){v=volRest-sumND;}
+      else{v=Math.round(mjRest*f.jours);sumND+=v;}
+      out.push({...f,volRedresse:v});
+    }
+  });
+  return out;
+}
+
+/* ════════════════════════════════════════════
+   CALCULATE
+════════════════════════════════════════════ */
+function calculate(){
+  document.querySelectorAll('.e-f').forEach(el=>el.classList.remove('e-f'));
+  document.getElementById('stratNote').style.display='none';
+
+  const av=parseFloat(document.getElementById('avIn').value);
+  const nv=parseFloat(document.getElementById('nvIn').value);
+  const ad=parseDateStr(document.getElementById('adIn').value);
+  const nd=parseDateStr(document.getElementById('ndIn').value);
+  // Amélioration 1 : plus d'index erroné, seulement la date
+  const ed=parseDateStr(document.getElementById('edIn').value);
+
+  const errs=[];
+  if(isNaN(av))   errs.push("Valeur du Dernier Index Correct manquante.");
+  if(!ad)         errs.push("Date du Dernier Index Correct invalide (jj/mm/aaaa).");
+  if(isNaN(nv))   errs.push("Valeur du Nouvel Index Réel manquante.");
+  if(!nd)         errs.push("Date du Nouvel Index Réel invalide (jj/mm/aaaa).");
+  if(!ed)         errs.push("Date d'insertion de la correction invalide (jj/mm/aaaa).");
+  if(errs.length){showErrors(errs);document.getElementById('results').classList.remove('show');return}
+  if(nv<=av){errs.push("Le Nouvel Index doit être supérieur au Dernier Index Correct.");showErrors(errs);return}
+  if(daysB(ad,nd)<=0){errs.push("La date du Nouvel Index doit être postérieure à celle de l'Ancien.");showErrors(errs);return}
+  showErrors([]);
+
+  const unit=energyType==='eau'?'m³':'kWh';
+  const adYMD=toYMD(ad),ndYMD=toYMD(nd);
+
+  // Filtre fenêtre de correction
+  let windowRows=rawData.filter(r=>r.dateYMD>adYMD&&r.dateYMD<=ndYMD&&!typeInfo(r.typeRaw).isDepart);
+
+  let factures=[];
+  if(windowRows.length>0){
+    windowRows.forEach((row,i)=>{
+      const dateDebut=i===0?ad:windowRows[i-1].date;
+      const dateFin=row.date;
+      const j=row.jours||daysB(dateDebut,dateFin);
+      const ti=typeInfo(row.typeRaw);
+      factures.push({annee:row.annee,periode:row.periode,dateDebut,dateFin,
+        jours:j,typeRaw:row.typeRaw,ti,volFact:row.facture,index:row.index});
+    });
+  } else {
+    factures=[{annee:'',periode:'',dateDebut:ad,dateFin:nd,jours:daysB(ad,nd),
+      typeRaw:'Relève normale',ti:typeInfo('Relève normale'),volFact:0,index:null}];
+  }
+
+  // ── ÉTAPE 1 : MJ réelle sur toute la période vérifiée (ad → nd) ──
+  const totalJoursPlein = daysB(ad, nd) || 1;
+  const mjGlobal = (nv - av) / totalJoursPlein;
+  const consoMens = mjGlobal * 30;
+  const tranche = getTranche(consoMens);
+
+  // ── ÉTAPE 2 : Index de correction calculé EN PREMIER ──
+  // Date insertion = J+1 de la dernière ligne de l'historique importé
+  const lastRawDate = rawData.length > 0 ? rawData[rawData.length - 1].date : ed;
+  const dateCorrRaw = addDays(lastRawDate, 1);
+  const joursRest = daysB(dateCorrRaw, nd);
+  const idxCorr = Math.round(nv - mjGlobal * joursRest);
+
+  // ── ÉTAPE 3 : Volume à redresser = Idx.Correction − Dernier Index Correct ──
+  const volumeTotal = idxCorr - Math.round(av);
+  const totalJours = factures.reduce((s,f)=>s+f.jours, 0) || daysB(ad, lastRawDate);
+
+  // ── ÉTAPE 4 : Redistribution selon stratégie ──
+  let vols=[],appliedMode=stratMode,mjApplied=mjGlobal,forfaitNote=null;
+  if(stratMode==='lissage'){
+    vols=redistAllInt(factures,volumeTotal,mjGlobal);
+  } else {
+    const dedRows=factures.filter(f=>f.ti.isDeductible);
+    const volDed=Math.round(dedRows.reduce((s,f)=>s+f.volFact,0));
+    const joursDed=dedRows.reduce((s,f)=>s+f.jours,0);
+    if(volDed<volumeTotal){
+      const volRest=volumeTotal-volDed,joursRest2=totalJours-joursDed;
+      const mjRest=joursRest2>0?volRest/joursRest2:mjGlobal;
+      mjApplied=mjRest;
+      forfaitNote={volDed,joursDed,volRest,joursRest2,mjRest,applicable:true,nbDed:dedRows.length};
+      vols=redistDedInt(factures,volumeTotal,volDed,mjRest,volRest);
+    } else {
+      appliedMode='lissage_fallback';
+      forfaitNote={volDed,applicable:false};
+      document.getElementById('stratNote').style.display='block';
+      vols=redistAllInt(factures,volumeTotal,mjGlobal);
+    }
+  }
+
+  // Highlight preview
+  if(rawData.length>0) highlightPreview(adYMD,ndYMD);
+
+  // ── STATS ──
+  const cc=energyType==='eau'?'cw':'ce';
+  document.getElementById('sVol').textContent=volumeTotal;
+  document.getElementById('sVol').className=`sv ${cc}`;
+  document.getElementById('sVolSub').textContent=`${unit} sur ${totalJours} jours`;
+  document.getElementById('sMoy').textContent=mjApplied.toFixed(4);
+  document.getElementById('sMoy').className=`sv ${cc}`;
+  document.getElementById('sMoySub').textContent=`${unit}/jour`+(appliedMode==='deduction'?' (hors forfaits)':'');
+  document.getElementById('sTr').textContent=tranche;
+  document.getElementById('sTrSub').textContent=`≈${Math.round(consoMens)} ${unit}/mois`;
+  document.getElementById('sNb').textContent=vols.length;
+  document.getElementById('sNbSub').textContent='facture(s) dans la fenêtre';
+
+  // Stratégie info
+  renderStratInfo(appliedMode,forfaitNote,unit,volumeTotal,totalJours,mjGlobal);
+
+  // ── TABLEAU ──
+  const tbody=document.getElementById('resBody');
+  tbody.innerHTML='';
+  let checkSum=0;
+
+  // Pour les totaux par tranche (pied de tableau)
+  const trancheTotals={};
+
+  vols.forEach((v,i)=>{
+    checkSum+=v.volRedresse;
+    const delta=v.volRedresse-v.volFact;
+    const dCls=delta>0?'delta-p':delta<0?'delta-n':'delta-z';
+    const dSign=delta>0?'+':'';
+
+    // Amélioration 5 : prorata
+    const prorata=splitTrancheProrata(v.volRedresse,v.jours);
+    prorata.forEach(p=>{trancheTotals[p.label]=(trancheTotals[p.label]||0)+p.vol});
+
+    const tr2=document.createElement('tr');
+    tr2.innerHTML=`
+      <td class="tc mono" style="color:var(--txt-m)">${i+1}</td>
+      <td class="mono" style="font-size:11px">${fmt(v.dateDebut)} → ${fmt(v.dateFin)}</td>
+      <td class="tc"><span class="tbadge ${v.ti.cls}">${v.ti.label}</span></td>
+      <td class="tc mono">${v.jours}</td>
+      <td class="tc mono" style="color:var(--txt-m)">${Math.round(v.volFact)}</td>
+      <td class="tc bold-v">${v.volRedresse} <span style="font-size:10px;color:var(--txt-m);font-weight:400">${unit}</span></td>
+      <td class="tc ${dCls}">${dSign}${delta}</td>
+      <td>${renderProrataCell(v.volRedresse,v.jours)}</td>
+    `;
+    tbody.appendChild(tr2);
+  });
+
+  // Pied de tableau : totaux par tranche
+  const tfoot=document.getElementById('resFoot');
+  if(Object.keys(trancheTotals).length>1){
+    const sumCells=TR_LABELS[energyType]
+      .filter(l=>trancheTotals[l])
+      .map(l=>`<span class="trb ${l.toLowerCase()}" style="margin-right:4px">Total ${l} : ${trancheTotals[l]} ${unit}</span>`)
+      .join('');
+    tfoot.innerHTML=`<tr>
+      <td colspan="5" style="color:var(--txt-m);font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px">Totaux globaux par tranche</td>
+      <td class="tc bold-v">${volumeTotal} ${unit}</td>
+      <td></td>
+      <td>${sumCells}</td>
+    </tr>`;
+  } else { tfoot.innerHTML=''; }
+
+  // Correction
+  document.getElementById('cVal').textContent=idxCorr;
+  document.getElementById('cUnit').textContent=`${unit}  —  ${Math.round(nv)} − (${mjGlobal.toFixed(4)} × ${joursRest} j) = ${idxCorr}`;
+  document.getElementById('cDate').textContent=fmt(dateCorrRaw);
+  document.getElementById('cDays').textContent=`J+1 de la dernière ligne historique (${fmt(lastRawDate)}) — ${joursRest} jours restants jusqu'au ${fmt(nd)}`;
+
+  // Vérification
+  const diff=Math.abs(checkSum-volumeTotal);
+  const ok=diff===0;
+  const vEl=document.getElementById('vS');
+  vEl.textContent=ok?'✓ Conforme':'⚠ Écart détecté';
+  vEl.className='vs '+(ok?'vok':'ver');
+  document.getElementById('vD').textContent=`Σ = ${checkSum} ${unit} | Total = ${volumeTotal} ${unit} | Δ = ${diff}`;
+
+  // Store + comment
+  calcResult={unit,energyType,volumeTotal,totalJours,mjGlobal,mjApplied,consoMens,tranche,
+    av,ad,nv,nd,ed,idxCorr,dateCorrRaw,joursRest,vols,appliedMode,forfaitNote,trancheTotals};
+
+  generateComment();
+
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+/* ════════════════════════════════════════════
+   STRATÉGIE INFO BOX
+════════════════════════════════════════════ */
+function renderStratInfo(mode,note,unit,volTotal,totalJours,mjGlobal){
+  const el=document.getElementById('stratInfo');
+  if(mode==='lissage'){
+    el.className='si lis';
+    el.innerHTML=`<strong>Stratégie 01 — Lissage Global</strong> — Tous volumes redistribués proportionnellement.
+    <div class="si-g">
+      <div class="si-i"><div class="sil">Vol. redistribué</div><div class="siv">${volTotal} ${unit}</div></div>
+      <div class="si-i"><div class="sil">Période totale</div><div class="siv">${totalJours} jours</div></div>
+      <div class="si-i"><div class="sil">MJ globale</div><div class="siv">${mjGlobal.toFixed(4)} ${unit}/j</div></div>
+    </div>`;
+  } else if(mode==='deduction'&&note){
+    el.className='si ded';
+    el.innerHTML=`<strong>Stratégie 02 — Déduction Forfaits ✓ Applicable</strong> — ${note.nbDed} forfait(s) conservé(s), solde redistribué.
+    <div class="si-g">
+      <div class="si-i"><div class="sil">Vol. forfaits déduits</div><div class="siv">${note.volDed} ${unit}</div></div>
+      <div class="si-i"><div class="sil">Vol. à redistribuer</div><div class="siv">${note.volRest} ${unit}</div></div>
+      <div class="si-i"><div class="sil">MJ applicable</div><div class="siv">${note.mjRest.toFixed(4)} ${unit}/j</div></div>
+    </div>`;
+  } else {
+    el.className='si fal';
+    el.innerHTML=`<strong>⚠ Lissage Global (fallback)</strong> — Déduction non applicable : Vol. forfaits (${note?note.volDed:0} ${unit}) ≥ Vol. réel (${volTotal} ${unit}).`;
+  }
+}
+
+/* ════════════════════════════════════════════
+   HIGHLIGHT PREVIEW WINDOW
+════════════════════════════════════════════ */
+function highlightPreview(adYMD,ndYMD){
+  document.querySelectorAll('#prevBody tr').forEach(tr=>{
+    const idx=parseInt(tr.dataset.dataIdx);
+    const row=rawData[idx];
+    if(!row)return;
+    tr.classList.remove('win-row','anchor-row');
+    if(!tr.classList.contains('sel-row')){
+      if(row.dateYMD===adYMD||row.dateYMD===ndYMD) tr.classList.add('anchor-row');
+      else if(row.dateYMD>adYMD&&row.dateYMD<=ndYMD) tr.classList.add('win-row');
+    }
+  });
+}
+
+/* ════════════════════════════════════════════
+   COMMENT GENERATOR
+════════════════════════════════════════════ */
+function generateComment(){
+  if(!calcResult)return;
+  const D=calcResult;
+  const typeLabel=D.energyType==='eau'?'Eau Potable':'Électricité';
+  const trRng=TR_RNG[D.energyType][D.tranche]||'';
+  const today=todayFmt();
+
+  let stratText='';
+  if(D.appliedMode==='lissage'){
+    const nF=D.vols.filter(v=>v.ti.isForfait).length;
+    stratText=`Lissage global — Tous les volumes redistribués proportionnellement`+(nF>0?`, incluant ${nF} forfait(s)`:'')+'.';
+  } else if(D.appliedMode==='deduction'&&D.forfaitNote){
+    const fn=D.forfaitNote,nR=D.vols.filter(v=>!v.ti.isDeductible).length;
+    stratText=`Déduction des forfaits déductibles — ${fn.nbDed} forfait(s) conservé(s) `+
+      `(${fn.volDed} ${D.unit} déduits). Solde de ${fn.volRest} ${D.unit} redistribué sur ${nR} période(s).`;
+  } else {
+    stratText=`Lissage global (fallback automatique — déduction non applicable).`;
+  }
+
+  const facLines=D.vols.map((v,i)=>{
+    const parts=splitTrancheProrata(v.volRedresse,v.jours);
+    const prorataStr=parts.length>1?'  ['+parts.map(p=>`${p.vol} ${D.unit} en ${p.label}`).join(' + ')+']':'';
+    return`   F${String(i+1).padStart(2,'0')}  |  ${fmt(v.dateDebut)} → ${fmt(v.dateFin)}  |  ${String(v.jours).padStart(3)} j  |  ${String(Math.round(v.volFact)).padStart(6)} → ${String(v.volRedresse).padStart(6)} ${D.unit}  [${v.ti.label.padEnd(10)}]${prorataStr}`;
+  }).join('\n');
+
+  // Résumé prorata global
+  const trancheSummary=Object.entries(D.trancheTotals).length>1
+    ? '\n   Ventilation globale : '+Object.entries(D.trancheTotals).map(([l,v])=>`${v} ${D.unit} en ${l}`).join(' | ')
+    : '';
+
+  const mjLabel=D.appliedMode==='deduction'?'(hors forfaits)':'(globale)';
+  const text=
+`RÉGULARISATION SRM — ${typeLabel.toUpperCase()} — IMPORT WAT.ERP
+${'═'.repeat(60)}
+
+Objet : Redressement de facturation suite à une erreur de relève d'index
+
+RELEVÉS RÉELS VALIDÉS :
+   • Dernier index correct  : ${Math.round(D.av)} ${D.unit}  —  relevé le ${fmt(D.ad)}
+   • Nouvel index réel      : ${Math.round(D.nv)} ${D.unit}  —  relevé le ${fmt(D.nd)}
+   • Date d'insertion corr. : ${fmt(D.dateCorrRaw)} (lendemain de la dernière ligne Wat.erp)
+
+ANALYSE :
+   Volume réel total : ${D.volumeTotal} ${D.unit} / ${D.totalJours} jours
+   Conso. mensuelle  : ≈ ${Math.round(D.consoMens)} ${D.unit}/mois → Tranche ${D.tranche} (${trRng})
+   Moy. journalière ${mjLabel} : ${D.mjApplied.toFixed(4)} ${D.unit}/jour
+
+STRATÉGIE : ${stratText}
+
+DÉTAIL DES FACTURES REDRESSÉES (${D.vols.length} facture(s)) :
+${'─'.repeat(95)}
+   N°   |  Période                              |  Jours  |  V. Initial → V. Redressé  |  Type
+${'─'.repeat(95)}
+${facLines}${trancheSummary}
+
+INDEX DE CORRECTION (entier) :
+   Valeur   : ${D.idxCorr} ${D.unit}
+   Date     : ${fmt(D.dateCorrRaw)}
+   Formule  : ${Math.round(D.nv)} − (${D.mjApplied.toFixed(4)} × ${D.joursRest} j) = ${D.idxCorr} ${D.unit}
+
+
+                                        Fait le ${today}
+                                        L'Agent de Facturation
+                                        ___________________________
+`;
+  document.getElementById('cArea').value=text;
+  document.getElementById('cmt-print').textContent=text;
+}
+
+function copyComment(){
+  const a=document.getElementById('cArea');a.select();
+  document.execCommand('copy');window.getSelection()?.removeAllRanges();
+  const btn=document.getElementById('btnCopy');
+  btn.textContent='✓ Copié !';btn.classList.add('copied');
+  setTimeout(()=>{btn.textContent='📋 Copier';btn.classList.remove('copied')},2000);
+}
+
+/* ════════════════════════════════════════════
+   RESET
+════════════════════════════════════════════ */
+function resetImport(){
+  rawData=[];cols={};selectedPreviewIdx=-1;
+  document.getElementById('fileIn').value='';
+  const dz=document.getElementById('dropZone');
+  dz.classList.remove('loaded');
+  document.getElementById('dropIcon').textContent='📂';
+  document.getElementById('dropText').textContent='Glisser le fichier ici ou cliquer pour sélectionner';
+  document.getElementById('dropSub').textContent='Formats acceptés : .xlsx ou .csv — Export Wat.erp';
+  document.getElementById('previewCard').style.display='none';
+  document.getElementById('edIn').value='';
+  document.getElementById('lastChipVal').textContent='— Aucun fichier importé —';
+  document.getElementById('lastChipVal').classList.add('empty');
+}
+
+function resetAll(){
+  ['avIn','nvIn'].forEach(id=>document.getElementById(id).value='');
+  ['adIn','ndIn','edIn'].forEach(id=>{const e=document.getElementById(id);e.value='';e.classList.remove('e-f','d-ok')});
+  document.getElementById('errBox').classList.remove('show');
+  document.getElementById('results').classList.remove('show');
+  document.getElementById('stratNote').style.display='none';
+  document.getElementById('cArea').value='';
+  calcResult=null;
+  document.querySelectorAll('#prevBody tr').forEach(tr=>tr.classList.remove('win-row','anchor-row','sel-row'));
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ════════════════════════════════════════════
+   INIT
+════════════════════════════════════════════ */
+document.querySelectorAll('input.dtxt').forEach(initDate);
+</script>
+</body>
+</html>
