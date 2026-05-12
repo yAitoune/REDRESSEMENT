@@ -47,6 +47,21 @@ header{display:flex;align-items:center;gap:16px;padding:20px 0 28px;border-botto
 .drop-sub{font-size:11px;color:var(--txt-m)}
 .drop-zone.loaded .drop-text{color:var(--grn)}
 
+/* ── MODE TOGGLE ── */
+.mode-tog{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.mode-btn{padding:14px 16px;border:1px solid var(--bd);border-radius:var(--r);background:var(--sur2);cursor:pointer;display:flex;align-items:center;gap:12px;color:var(--txt-s);transition:all .18s;text-align:left;width:100%}
+.mode-btn:hover{border-color:var(--bd2);color:var(--txt)}
+.mode-btn.mode-sel{border-color:var(--acc-g);background:var(--acc-d);color:var(--acc)}
+.mode-nm{font-size:13px;font-weight:700}.mode-sub{font-size:10px;opacity:.65;margin-top:1px}
+
+/* ── MANUAL FACTURE ROWS ── */
+.man-head{display:grid;grid-template-columns:34px 1fr 1fr 140px 28px;gap:8px;margin-bottom:6px}
+.man-row{display:grid;grid-template-columns:34px 1fr 1fr 140px 28px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--bd);animation:fadeRow .18s ease both}
+.man-row:last-child{border-bottom:none;padding-bottom:0}
+.man-row:first-child{padding-top:0}
+select.man-type{background:var(--sur3);border:1px solid var(--bd);border-radius:var(--r);color:var(--txt);padding:8px 8px;font-size:11px;font-family:inherit;width:100%;outline:none;cursor:pointer;transition:border-color .15s}
+select.man-type:focus{border-color:var(--acc);box-shadow:0 0 0 3px var(--acc-d)}
+
 /* ── ENERGY TOGGLE ── */
 .e-tog{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
 .e-btn{padding:13px 16px;border:1px solid var(--bd);border-radius:var(--r);background:var(--sur2);cursor:pointer;display:flex;align-items:center;gap:10px;color:var(--txt-s);transition:all .18s;text-align:left}
@@ -263,17 +278,56 @@ tfoot td{padding:9px 10px;font-size:11px}
 
 <div id="inputSection">
 
-<!-- ── 01 IMPORT ── -->
+<!-- ── 01 MODE + IMPORT / SAISIE MANUELLE ── -->
 <div class="card" id="importCard">
-  <div class="card-title">01 — Importer l'historique Wat.erp</div>
-  <div class="drop-zone" id="dropZone"
-       ondrop="handleDrop(event)" ondragover="e=>{e.preventDefault();document.getElementById('dropZone').classList.add('drag-over')}"
-       ondragleave="document.getElementById('dropZone').classList.remove('drag-over')"
-       onclick="if(!rawData.length)document.getElementById('fileIn').click()">
-    <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileSelect(event)">
-    <div class="drop-icon" id="dropIcon">📂</div>
-    <div class="drop-text" id="dropText">Glisser le fichier ici ou cliquer pour sélectionner</div>
-    <div class="drop-sub" id="dropSub">Formats acceptés : .xlsx ou .csv — Export Wat.erp</div>
+  <div class="card-title">01 — Mode de Saisie des Factures</div>
+
+  <!-- Sélecteur de mode -->
+  <div class="mode-tog">
+    <button class="mode-btn mode-sel" id="btn-import" onclick="setMode('import')">
+      <span style="font-size:22px;flex-shrink:0">📂</span>
+      <div><div class="mode-nm">Import Wat.erp</div><div class="mode-sub">Automatique depuis fichier .xlsx / .csv</div></div>
+    </button>
+    <button class="mode-btn" id="btn-manual" onclick="setMode('manual')">
+      <span style="font-size:22px;flex-shrink:0">✏️</span>
+      <div><div class="mode-nm">Saisie Manuelle</div><div class="mode-sub">Entrer les factures manuellement sans fichier</div></div>
+    </button>
+  </div>
+
+  <!-- ── Sous-section Import ── -->
+  <div id="importSub">
+    <div class="drop-zone" id="dropZone"
+         ondrop="handleDrop(event)" ondragover="e=>{e.preventDefault();document.getElementById('dropZone').classList.add('drag-over')}"
+         ondragleave="document.getElementById('dropZone').classList.remove('drag-over')"
+         onclick="if(!rawData.length)document.getElementById('fileIn').click()">
+      <input type="file" id="fileIn" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFileSelect(event)">
+      <div class="drop-icon" id="dropIcon">📂</div>
+      <div class="drop-text" id="dropText">Glisser le fichier ici ou cliquer pour sélectionner</div>
+      <div class="drop-sub" id="dropSub">Formats acceptés : .xlsx ou .csv — Export Wat.erp</div>
+    </div>
+  </div>
+
+  <!-- ── Sous-section Saisie Manuelle ── -->
+  <div id="manualSub" style="display:none">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:8px">
+      <span style="font-size:13px;color:var(--txt-s)">Factures à redresser</span>
+      <div class="counter">
+        <button class="c-btn" onclick="addManualFac()" title="Ajouter une facture">+</button>
+        <span class="c-num" id="manualCountDisplay">0</span>
+        <span style="font-size:12px;color:var(--txt-m)">factures</span>
+      </div>
+    </div>
+    <div class="man-head">
+      <div></div>
+      <label>Date de début</label>
+      <label>Date de fin</label>
+      <label>Type de période</label>
+      <div></div>
+    </div>
+    <div id="manualFacContainer"></div>
+    <div style="margin-top:10px;font-size:11px;color:var(--txt-m)">
+      💡 La date d'insertion de la correction sera automatiquement fixée au lendemain de la date de fin de la dernière facture.
+    </div>
   </div>
 </div>
 
@@ -511,48 +565,52 @@ function getTranche(conso){
 }
 
 /* ════════════════════════════════════════════
-   AMÉLIORATION 5 — PRORATA PAR TRANCHE
-   Retourne [{label, vol}, ...] pour un volume
-   entier sur une période de `jours` jours.
+   AMÉLIORATION 5 — VENTILATION PAR TRANCHE
+   Règle SRM :
+   • T1 → tout en T1 (pas de split)
+   • T2 → T1-plafond prorata + reste en T2
+          Eau : 6 m³/mois en T1, surplus en T2
+          Élec: 100 kWh/mois en T1, surplus en T2
+   • T3+ → tout le volume à la tranche globale (pas de split)
 ════════════════════════════════════════════ */
-function splitTrancheProrata(volume, jours){
-  if(!volume || volume<=0) return[];
-  const limits=TR_LIMITS[energyType],labels=TR_LABELS[energyType];
-  const result=[];
-  let remaining=volume, prevLim=0;
+function splitTrancheProrata(volume, jours, globalTranche){
+  if(!volume || volume<=0) return [];
 
-  for(let i=0;i<=limits.length;i++){
-    if(remaining<=0)break;
-    const upperLim = i<limits.length ? limits[i] : Infinity;
-    // Proportional capacity of this tranche slice for the actual period
-    const sliceMonthly = upperLim===Infinity ? Infinity : (upperLim - prevLim);
-    const capacity = upperLim===Infinity ? remaining : Math.round(sliceMonthly * jours / 30);
-    const vol = Math.min(remaining, capacity);
-    if(vol>0){
-      result.push({label:labels[i], vol});
-      remaining-=vol;
-    }
-    prevLim=upperLim;
+  // T1 : pas de ventilation
+  if(globalTranche === 'T1'){
+    return [{label:'T1', vol:volume}];
   }
-  // Safety: any remainder due to rounding goes to last entry
-  if(remaining>0&&result.length>0) result[result.length-1].vol+=remaining;
-  return result;
+
+  // T2 : plafond T1 prorata (6 m³ eau / 100 kWh élec sur 30 j) + reste en T2
+  if(globalTranche === 'T2'){
+    const t1Max = TR_LIMITS[energyType][0]; // 6 pour eau, 100 pour élec
+    const t1Cap = Math.round(t1Max * jours / 30); // capacité T1 pour la durée réelle
+    const t1Vol = Math.min(volume, t1Cap);
+    const t2Vol = volume - t1Vol;
+    const result = [];
+    if(t1Vol > 0) result.push({label:'T1', vol:t1Vol});
+    if(t2Vol > 0) result.push({label:'T2', vol:t2Vol});
+    return result;
+  }
+
+  // T3 et au-delà : tout le volume à la tranche globale (pas de cascade)
+  return [{label:globalTranche, vol:volume}];
 }
 
-/* Render prorata cell HTML */
-function renderProrataCell(volume, jours){
-  const parts=splitTrancheProrata(volume, jours);
+/* Rendu HTML de la cellule ventilation — reçoit la tranche globale */
+function renderProrataCell(volume, jours, globalTranche){
+  const parts = splitTrancheProrata(volume, jours, globalTranche);
   if(!parts.length) return '<span style="color:var(--txt-m)">—</span>';
-  if(parts.length===1){
-    return`<span class="trb ${parts[0].label.toLowerCase()}">${parts[0].label} : ${parts[0].vol}</span>`;
+  if(parts.length === 1){
+    return `<span class="trb ${parts[0].label.toLowerCase()}">${parts[0].label} : ${parts[0].vol}</span>`;
   }
-  const rows=parts.map(p=>
+  const rows = parts.map(p=>
     `<div class="tr-split-row">
        <span class="trb ${p.label.toLowerCase()}">${p.label}</span>
        <span style="font-family:var(--mono);font-size:11px;color:var(--txt-s)">${p.vol}</span>
      </div>`
   ).join('');
-  return`<div class="tr-split">${rows}</div>`;
+  return `<div class="tr-split">${rows}</div>`;
 }
 
 /* ════════════════════════════════════════════
@@ -924,7 +982,8 @@ function calculate(){
   if(!ad)         errs.push("Date du Dernier Index Correct invalide (jj/mm/aaaa).");
   if(isNaN(nv))   errs.push("Valeur du Nouvel Index Réel manquante.");
   if(!nd)         errs.push("Date du Nouvel Index Réel invalide (jj/mm/aaaa).");
-  if(!ed)         errs.push("Date d'insertion de la correction invalide (jj/mm/aaaa).");
+  // En mode manuel, ed est calculé automatiquement depuis la dernière facture → pas obligatoire
+  if(appMode==='import'&&!ed) errs.push("Date d'insertion de la correction invalide (jj/mm/aaaa).");
   if(errs.length){showErrors(errs);document.getElementById('results').classList.remove('show');return}
   if(nv<=av){errs.push("Le Nouvel Index doit être supérieur au Dernier Index Correct.");showErrors(errs);return}
   if(daysB(ad,nd)<=0){errs.push("La date du Nouvel Index doit être postérieure à celle de l'Ancien.");showErrors(errs);return}
@@ -933,22 +992,40 @@ function calculate(){
   const unit=energyType==='eau'?'m³':'kWh';
   const adYMD=toYMD(ad),ndYMD=toYMD(nd);
 
-  // Filtre fenêtre de correction
-  let windowRows=rawData.filter(r=>r.dateYMD>adYMD&&r.dateYMD<=ndYMD&&!typeInfo(r.typeRaw).isDepart);
-
   let factures=[];
-  if(windowRows.length>0){
-    windowRows.forEach((row,i)=>{
-      const dateDebut=i===0?ad:windowRows[i-1].date;
-      const dateFin=row.date;
-      const j=row.jours||daysB(dateDebut,dateFin);
-      const ti=typeInfo(row.typeRaw);
-      factures.push({annee:row.annee,periode:row.periode,dateDebut,dateFin,
-        jours:j,typeRaw:row.typeRaw,ti,volFact:row.facture,index:row.index});
+
+  if(appMode==='manual'){
+    // ── MODE MANUEL : factures saisies par l'utilisateur ──
+    const manRows=document.querySelectorAll('.man-row');
+    if(!manRows.length){errs.push("Veuillez ajouter au moins une facture à redresser.");showErrors(errs);return}
+    manRows.forEach((row,i)=>{
+      const db=parseDateStr(row.querySelector('.man-debut').value);
+      const df=parseDateStr(row.querySelector('.man-fin').value);
+      const tv=row.querySelector('.man-type').value;
+      if(!db) errs.push(`Facture ${i+1} : date de début invalide.`);
+      if(!df) errs.push(`Facture ${i+1} : date de fin invalide.`);
+      if(db&&df&&daysB(db,df)<=0) errs.push(`Facture ${i+1} : date de fin doit être postérieure à date de début.`);
+      const ti=typeInfo(tv);
+      const jours=db&&df?daysB(db,df):0;
+      factures.push({annee:'',periode:'',dateDebut:db,dateFin:df,jours,typeRaw:tv,ti,volFact:0,index:null});
     });
+    if(errs.length){showErrors(errs);return}
   } else {
-    factures=[{annee:'',periode:'',dateDebut:ad,dateFin:nd,jours:daysB(ad,nd),
-      typeRaw:'Relève normale',ti:typeInfo('Relève normale'),volFact:0,index:null}];
+    // ── MODE IMPORT : factures depuis l'historique Wat.erp ──
+    const windowRows=rawData.filter(r=>r.dateYMD>adYMD&&r.dateYMD<=ndYMD&&!typeInfo(r.typeRaw).isDepart);
+    if(windowRows.length>0){
+      windowRows.forEach((row,i)=>{
+        const dateDebut=i===0?ad:windowRows[i-1].date;
+        const dateFin=row.date;
+        const j=row.jours||daysB(dateDebut,dateFin);
+        const ti=typeInfo(row.typeRaw);
+        factures.push({annee:row.annee,periode:row.periode,dateDebut,dateFin,
+          jours:j,typeRaw:row.typeRaw,ti,volFact:row.facture,index:row.index});
+      });
+    } else {
+      factures=[{annee:'',periode:'',dateDebut:ad,dateFin:nd,jours:daysB(ad,nd),
+        typeRaw:'Relève normale',ti:typeInfo('Relève normale'),volFact:0,index:null}];
+    }
   }
 
   // ── ÉTAPE 1 : MJ réelle sur toute la période vérifiée (ad → nd) ──
@@ -958,8 +1035,11 @@ function calculate(){
   const tranche = getTranche(consoMens);
 
   // ── ÉTAPE 2 : Index de correction calculé EN PREMIER ──
-  // Date insertion = J+1 de la dernière ligne de l'historique importé
-  const lastRawDate = rawData.length > 0 ? rawData[rawData.length - 1].date : ed;
+  // Mode import : J+1 de la dernière ligne Wat.erp
+  // Mode manuel : J+1 de la date de fin de la dernière facture saisie
+  const lastRawDate = appMode==='manual' && factures.length>0
+    ? factures[factures.length-1].dateFin
+    : (rawData.length>0 ? rawData[rawData.length-1].date : ed);
   const dateCorrRaw = addDays(lastRawDate, 1);
   const joursRest = daysB(dateCorrRaw, nd);
   const idxCorr = Math.round(nv - mjGlobal * joursRest);
@@ -1023,8 +1103,8 @@ function calculate(){
     const dCls=delta>0?'delta-p':delta<0?'delta-n':'delta-z';
     const dSign=delta>0?'+':'';
 
-    // Amélioration 5 : prorata
-    const prorata=splitTrancheProrata(v.volRedresse,v.jours);
+    // Ventilation par tranche (règle SRM : split seulement en T2)
+    const prorata=splitTrancheProrata(v.volRedresse,v.jours,tranche);
     prorata.forEach(p=>{trancheTotals[p.label]=(trancheTotals[p.label]||0)+p.vol});
 
     const tr2=document.createElement('tr');
@@ -1036,7 +1116,7 @@ function calculate(){
       <td class="tc mono" style="color:var(--txt-m)">${Math.round(v.volFact)}</td>
       <td class="tc bold-v">${v.volRedresse} <span style="font-size:10px;color:var(--txt-m);font-weight:400">${unit}</span></td>
       <td class="tc ${dCls}">${dSign}${delta}</td>
-      <td>${renderProrataCell(v.volRedresse,v.jours)}</td>
+      <td>${renderProrataCell(v.volRedresse,v.jours,tranche)}</td>
     `;
     tbody.appendChild(tr2);
   });
@@ -1146,7 +1226,7 @@ function generateComment(){
   }
 
   const facLines=D.vols.map((v,i)=>{
-    const parts=splitTrancheProrata(v.volRedresse,v.jours);
+    const parts=splitTrancheProrata(v.volRedresse,v.jours,D.tranche);
     const prorataStr=parts.length>1?'  ['+parts.map(p=>`${p.vol} ${D.unit} en ${p.label}`).join(' + ')+']':'';
     return`   F${String(i+1).padStart(2,'0')}  |  ${fmt(v.dateDebut)} → ${fmt(v.dateFin)}  |  ${String(v.jours).padStart(3)} j  |  ${String(Math.round(v.volFact)).padStart(6)} → ${String(v.volRedresse).padStart(6)} ${D.unit}  [${v.ti.label.padEnd(10)}]${prorataStr}`;
   }).join('\n');
@@ -1233,9 +1313,72 @@ function resetAll(){
 }
 
 /* ════════════════════════════════════════════
+   MODE (import | manual)
+════════════════════════════════════════════ */
+let appMode = 'import';
+let manualFacCount = 0;
+
+function setMode(m){
+  appMode = m;
+  document.getElementById('btn-import').className = 'mode-btn' + (m==='import'?' mode-sel':'');
+  document.getElementById('btn-manual').className = 'mode-btn' + (m==='manual'?' mode-sel':'');
+  document.getElementById('importSub').style.display   = m==='import' ?'block':'none';
+  document.getElementById('manualSub').style.display   = m==='manual' ?'block':'none';
+  // Aperçu visible seulement en mode import ET si fichier chargé
+  document.getElementById('previewCard').style.display = (m==='import'&&rawData.length)?'block':'none';
+  // En mode manuel, vider les résultats pour éviter confusion
+  document.getElementById('results').classList.remove('show');
+}
+
+function addManualFac(){
+  manualFacCount++;
+  document.getElementById('manualCountDisplay').textContent = manualFacCount;
+  const container = document.getElementById('manualFacContainer');
+  const div = document.createElement('div');
+  div.className = 'man-row';
+  div.innerHTML = `
+    <div class="fac-num">F${manualFacCount}</div>
+    <div class="dw"><input class="dtxt man-debut" placeholder="jj/mm/aaaa" maxlength="10" autocomplete="off"><span class="dic">📅</span></div>
+    <div class="dw"><input class="dtxt man-fin"   placeholder="jj/mm/aaaa" maxlength="10" autocomplete="off"><span class="dic">📅</span></div>
+    <select class="man-type">
+      <option value="releve-normale">Relève réelle</option>
+      <option value="forfait-deductible">Forfait déductible</option>
+      <option value="forfait-non-deductible">Forfait non-déductible</option>
+    </select>
+    <button class="btn-del-row" onclick="deleteManualFac(this)" title="Supprimer">×</button>
+  `;
+  div.querySelectorAll('input.dtxt').forEach(initDate);
+  container.appendChild(div);
+}
+
+function deleteManualFac(btn){
+  btn.closest('.man-row').remove();
+  manualFacCount = Math.max(0, manualFacCount-1);
+  document.getElementById('manualCountDisplay').textContent = manualFacCount;
+  renumberManualFacs();
+}
+
+function renumberManualFacs(){
+  document.querySelectorAll('.man-row').forEach((row,i)=>{
+    const badge = row.querySelector('.fac-num');
+    if(badge) badge.textContent = 'F'+(i+1);
+  });
+  manualFacCount = document.querySelectorAll('.man-row').length;
+  document.getElementById('manualCountDisplay').textContent = manualFacCount;
+}
+
+function initManualFacs(){
+  document.getElementById('manualFacContainer').innerHTML='';
+  manualFacCount=0;
+  addManualFac();
+  addManualFac();
+}
+
+/* ════════════════════════════════════════════
    INIT
 ════════════════════════════════════════════ */
 document.querySelectorAll('input.dtxt').forEach(initDate);
+initManualFacs();
 </script>
 </body>
 </html>
